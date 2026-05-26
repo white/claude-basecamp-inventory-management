@@ -3,6 +3,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from typing import List, Optional
 from pydantic import BaseModel
 from mock_data import inventory_items, orders, demand_forecasts, backlog_items, spending_summary, monthly_spending, category_spending, recent_transactions, purchase_orders
+import random
+import datetime
 
 app = FastAPI(title="Factory Inventory Management System")
 
@@ -119,6 +121,42 @@ class CreatePurchaseOrderRequest(BaseModel):
     unit_cost: float
     expected_delivery_date: str
     notes: Optional[str] = None
+
+# Restocking models
+class RestockingRecommendation(BaseModel):
+    id: str
+    item_sku: str
+    item_name: str
+    current_demand: int
+    forecasted_demand: int
+    trend: str
+    unit_cost: float          # derived from avg inventory unit_cost (SKUs don't overlap)
+    recommended_quantity: int  # equals forecasted_demand
+    estimated_cost: float      # unit_cost × recommended_quantity
+
+class RestockingOrderItem(BaseModel):
+    sku: str
+    name: str
+    quantity: int
+    unit_cost: float
+    total_cost: float
+
+class RestockingOrderSubmit(BaseModel):
+    budget: float
+    items: List[RestockingOrderItem]
+
+class RestockingOrder(BaseModel):
+    id: str
+    submitted_at: str
+    budget: float
+    total_cost: float
+    items: List[RestockingOrderItem]
+    status: str
+    expected_delivery: str
+    lead_time_days: int
+
+# In-memory store for submitted restocking orders — clears on server restart
+restocking_orders: List[dict] = []
 
 # API endpoints
 @app.get("/")
@@ -303,6 +341,72 @@ def get_monthly_trends():
     result = list(months.values())
     result.sort(key=lambda x: x['month'])
     return result
+
+@app.get("/api/restocking/recommendations", response_model=List[RestockingRecommendation])
+def get_restocking_recommendations():
+    """Return demand forecast items enriched with pricing, sorted by highest forecasted demand.
+
+    Because demand forecast SKUs (WDG-001, BRG-102…) don't overlap with inventory
+    SKUs (PCB-001, PCB-002…), we derive unit_cost as the average unit_cost across
+    all inventory items as a realistic pricing proxy.
+    """
+    if not inventory_items:
+        avg_unit_cost = 50.0
+    else:
+        avg_unit_cost = sum(item["unit_cost"] for item in inventory_items) / len(inventory_items)
+
+    recommendations = []
+    for forecast in demand_forecasts:
+        recommended_qty = forecast["forecasted_demand"]
+        estimated_cost = round(avg_unit_cost * recommended_qty, 2)
+        recommendations.append({
+            "id": forecast["id"],
+            "item_sku": forecast["item_sku"],
+            "item_name": forecast["item_name"],
+            "current_demand": forecast["current_demand"],
+            "forecasted_demand": forecast["forecasted_demand"],
+            "trend": forecast["trend"],
+            "unit_cost": round(avg_unit_cost, 2),
+            "recommended_quantity": recommended_qty,
+            "estimated_cost": estimated_cost,
+        })
+
+    # Sort by highest forecasted_demand first
+    recommendations.sort(key=lambda x: x["forecasted_demand"], reverse=True)
+    return recommendations
+
+
+@app.post("/api/restocking/orders", response_model=RestockingOrder)
+def submit_restocking_order(payload: RestockingOrderSubmit):
+    """Submit a restocking order and assign a random 5–21 day delivery lead time."""
+    now = datetime.datetime.utcnow()
+    lead_time_days = random.randint(5, 21)
+    expected_delivery = now + datetime.timedelta(days=lead_time_days)
+    order_id = f"RST-{int(now.timestamp())}"
+
+    total_cost = round(sum(item.total_cost for item in payload.items), 2)
+
+    new_order = {
+        "id": order_id,
+        "submitted_at": now.isoformat() + "Z",
+        "budget": payload.budget,
+        "total_cost": total_cost,
+        "items": [item.model_dump() for item in payload.items],
+        "status": "Restocking",
+        "expected_delivery": expected_delivery.isoformat() + "Z",
+        "lead_time_days": lead_time_days,
+    }
+
+    # Prepend so newest orders appear first
+    restocking_orders.insert(0, new_order)
+    return new_order
+
+
+@app.get("/api/restocking/orders", response_model=List[RestockingOrder])
+def get_restocking_orders():
+    """Return all submitted restocking orders, newest first."""
+    return restocking_orders
+
 
 if __name__ == "__main__":
     import uvicorn

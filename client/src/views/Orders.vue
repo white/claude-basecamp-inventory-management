@@ -27,6 +27,47 @@
         </div>
       </div>
 
+      <!-- Submitted Restocking Orders section — only shown when at least one exists -->
+      <div v-if="restockingOrders.length > 0" class="card restocking-orders-card">
+        <div class="card-header">
+          <h3 class="card-title">{{ t('restockingOrders.sectionTitle') }}</h3>
+          <span class="badge info">{{ t('restockingOrders.status') }}</span>
+        </div>
+
+        <div class="restocking-list">
+          <div
+            v-for="ro in restockingOrders"
+            :key="ro.id"
+            class="restocking-row"
+          >
+            <!-- Order ID (monospace) -->
+            <span class="ro-id mono">{{ ro.id }}</span>
+
+            <!-- Submitted date -->
+            <span class="ro-meta">{{ formatDate(ro.submitted_at) }}</span>
+
+            <!-- Item count -->
+            <span class="ro-meta">{{ t('restockingOrders.items', { count: ro.items.length }) }}</span>
+
+            <!-- Total cost -->
+            <span class="ro-cost">
+              {{ currencySymbol }}{{ ro.total_cost.toLocaleString() }}
+            </span>
+
+            <!-- Lead time badge -->
+            <span class="badge warning ro-lead">
+              {{ t('restockingOrders.leadTime', { days: ro.lead_time_days }) }}
+            </span>
+
+            <!-- Expected delivery -->
+            <span class="ro-meta">{{ t('restockingOrders.expectedDelivery') }}: {{ formatDate(ro.expected_delivery) }}</span>
+
+            <!-- Status badge -->
+            <span class="badge info ro-status">{{ t('restockingOrders.status') }}</span>
+          </div>
+        </div>
+      </div>
+
       <div class="card">
         <div class="card-header">
           <h3 class="card-title">{{ t('orders.allOrders') }} ({{ orders.length }})</h3>
@@ -87,7 +128,7 @@ import { useI18n } from '../composables/useI18n'
 export default {
   name: 'Orders',
   setup() {
-    const { t, currentCurrency, translateProductName, translateCustomerName } = useI18n()
+    const { t, currentCurrency, currentLocale, translateProductName, translateCustomerName } = useI18n()
 
     const currencySymbol = computed(() => {
       return currentCurrency.value === 'JPY' ? '¥' : '$'
@@ -95,6 +136,9 @@ export default {
     const loading = ref(true)
     const error = ref(null)
     const orders = ref([])
+
+    // Submitted restocking orders fetched independently from the main orders list
+    const restockingOrders = ref([])
 
     // Use shared filters
     const {
@@ -144,7 +188,7 @@ export default {
     }
 
     const formatDate = (dateString) => {
-      const { currentLocale } = useI18n()
+      // Use the already-destructured currentLocale from useI18n() above
       const locale = currentLocale.value === 'ja' ? 'ja-JP' : 'en-US'
       return new Date(dateString).toLocaleDateString(locale, {
         year: 'numeric',
@@ -153,13 +197,26 @@ export default {
       })
     }
 
-    onMounted(loadOrders)
+    onMounted(async () => {
+      // Load regular orders first (handles its own loading/error state)
+      await loadOrders()
+
+      // Load restocking orders separately so a failure here doesn't prevent
+      // the main orders table from rendering
+      try {
+        restockingOrders.value = await api.getRestockingOrders()
+      } catch (err) {
+        // Non-fatal: just log; the section simply won't appear
+        console.error('Failed to load restocking orders:', err)
+      }
+    })
 
     return {
       t,
       loading,
       error,
       orders,
+      restockingOrders,
       getOrdersByStatus,
       getOrderStatusClass,
       formatDate,
@@ -275,5 +332,66 @@ export default {
 .item-meta {
   font-size: 0.813rem;
   color: #64748b;
+}
+
+/* ── Restocking Orders section ────────────────────────── */
+
+/* Subtle background tint so this section reads as distinct from regular orders */
+.restocking-orders-card {
+  border-top: 3px solid #3b82f6;
+  background: #f8faff;
+}
+
+.restocking-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.restocking-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.625rem 0.75rem;
+  border-radius: 6px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  transition: background-color 0.15s ease;
+}
+
+.restocking-row:hover {
+  background: #f1f5f9;
+}
+
+.ro-id {
+  font-family: 'SFMono-Regular', 'Consolas', 'Liberation Mono', monospace;
+  font-size: 0.813rem;
+  color: #0f172a;
+  font-weight: 600;
+  min-width: 140px;
+}
+
+.ro-meta {
+  font-size: 0.813rem;
+  color: #64748b;
+}
+
+.ro-cost {
+  font-size: 0.938rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.ro-lead {
+  font-size: 0.7rem;
+}
+
+.ro-status {
+  margin-left: auto;
+}
+
+.mono {
+  font-family: 'SFMono-Regular', 'Consolas', 'Liberation Mono', monospace;
 }
 </style>
