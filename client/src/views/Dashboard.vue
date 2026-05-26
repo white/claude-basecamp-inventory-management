@@ -312,7 +312,7 @@ export default {
     BacklogDetailModal,
   },
   setup() {
-    const { t, currentCurrency, translateProductName, translateWarehouse } = useI18n()
+    const { t, currentCurrency, currentLocale, translateProductName, translateWarehouse } = useI18n()
     const loading = ref(true)
     const error = ref(null)
     const summary = ref({})
@@ -634,7 +634,7 @@ export default {
 
     const formatDate = (dateString) => {
       if (!dateString) return '-'
-      const { currentLocale } = useI18n()
+      // Use currentLocale already destructured from useI18n() at the top of setup()
       const date = new Date(dateString)
       if (isNaN(date.getTime())) return '-'
       // uk-UA produces DD.MM.YYYY format (Ukrainian regional format for Russian locale)

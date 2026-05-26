@@ -24,8 +24,9 @@ export function formatCurrencyWithDecimals(amount, currency = 'USD', decimals = 
     return `¥${yenAmount.toLocaleString('ja-JP')}`
   }
   // UAH uses Ukrainian locale (space as thousands separator, comma as decimal)
+  // Do NOT pre-round here — let toLocaleString apply decimals precision on the raw converted value
   if (currency === 'UAH') {
-    const uahAmount = Math.round(amount * USD_TO_UAH)
+    const uahAmount = amount * USD_TO_UAH
     return `₴${uahAmount.toLocaleString('uk-UA', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}`
   }
   // Default USD
