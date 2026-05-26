@@ -6,6 +6,7 @@ export default {
     orders: '注文',
     finance: '財務',
     demandForecast: '需要予測',
+    restocking: '再入荷',
     companyName: '触媒コンポーネンツ',
     subtitle: '在庫管理システム'
   },
@@ -165,6 +166,46 @@ export default {
       date: '日付',
       amount: '金額'
     }
+  },
+
+  // Restocking
+  restocking: {
+    title: '再入荷',
+    description: '予算を設定し、需要予測に基づく補充推奨を確認してください',
+    budgetLabel: '利用可能な予算',
+    recommendedItems: '推奨品目',
+    withinBudget: '{total}件中{count}件が予算内',
+    outOfBudget: '予算超過',
+    totalCost: '合計金額',
+    placeOrder: '注文する',
+    placing: '注文中...',
+    placeAnother: '別の注文をする',
+    successTitle: '注文完了',
+    successMessage: '再入荷注文が送信されました。',
+    leadTime: '配達予定：{days}日後',
+    expectedDelivery: '予定日',
+    noItems: '需要予測データがありません。',
+    table: {
+      sku: 'SKU',
+      itemName: '品目名',
+      forecast: '予測需要',
+      trend: 'トレンド',
+      quantity: '注文数量',
+      unitCost: '単価',
+      estimatedCost: '推定金額'
+    }
+  },
+
+  // Submitted Restocking Orders (shown in Orders tab)
+  restockingOrders: {
+    sectionTitle: '提出済み再入荷注文',
+    orderId: '注文ID',
+    submittedAt: '提出日時',
+    items: '{count}件',
+    totalCost: '合計金額',
+    leadTime: 'リードタイム{days}日',
+    expectedDelivery: '予定日',
+    status: '再入荷'
   },
 
   // Demand Forecast
