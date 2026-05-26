@@ -1,19 +1,23 @@
 import { ref, computed } from 'vue'
 import en from '../locales/en'
 import ja from '../locales/ja'
+import ru from '../locales/ru'
 
 const translations = {
   en,
-  ja
+  ja,
+  ru
 }
 
 // Load saved locale from localStorage, default to 'en'
 const savedLocale = localStorage.getItem('app-locale') || 'en'
 const currentLocale = ref(savedLocale)
 
-// Currency is automatically set based on locale (en -> USD, ja -> JPY)
+// Currency is automatically set based on locale (en -> USD, ja -> JPY, ru -> UAH)
 const currentCurrency = computed(() => {
-  return currentLocale.value === 'ja' ? 'JPY' : 'USD'
+  if (currentLocale.value === 'ja') return 'JPY'
+  if (currentLocale.value === 'ru') return 'UAH'
+  return 'USD'
 })
 
 export function useI18n() {
@@ -69,7 +73,8 @@ export function useI18n() {
   const localeName = computed(() => {
     const names = {
       en: 'English',
-      ja: '日本語'
+      ja: '日本語',
+      ru: 'Русский'
     }
     return names[currentLocale.value] || currentLocale.value
   })
@@ -111,6 +116,27 @@ export function useI18n() {
 
       return warehouseName
     }
+
+    if (currentLocale.value === 'ru') {
+      // Handle city names in Russian
+      const cityMap = {
+        'San Francisco': 'Сан-Франциско',
+        'London': 'Лондон',
+        'Tokyo': 'Токио'
+      }
+
+      if (cityMap[warehouseName]) {
+        return cityMap[warehouseName]
+      }
+
+      // Handle "Warehouse X-##" pattern
+      if (warehouseName.startsWith('Warehouse ')) {
+        return warehouseName.replace('Warehouse ', 'Склад ')
+      }
+
+      return warehouseName
+    }
+
     return warehouseName
   }
 
